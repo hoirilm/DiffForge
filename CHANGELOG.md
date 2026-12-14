@@ -4,6 +4,17 @@ Semua perubahan penting pada proyek **DiffForge** dicatat dalam file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), dan proyek ini mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.1.0] - 2026-12-14
+
+### Added
+- **Status Verdict `Identical` & `Berbeda` secara Real-Time**:
+  - Badge status langsung (`✓ Identical`, `Berbeda (spasi/baris baru)`, atau `Berbeda`) di mode **Teks** saat kedua kolom terisi, bahkan sebelum klik tombol **Bandingkan**.
+  - Badge verdict `Identical` / `Berbeda` di header diff workspace serta banner hijau yang jelas menampilkan jumlah baris dan karakter saat konten sama persis.
+
+### Changed
+- Label header pada mode **Teks** kini menampilkan `Perbandingan Teks` (bukan `pasted.txt`), dan header kolom `Incoming (Left)` | `Current (Right)` tetap tampil meski isi identik.
+- Konfigurasi Workbox PWA di `vite.config.ts` diperbarui dengan `cleanupOutdatedCaches`, `clientsClaim`, dan `skipWaiting` agar update versi baru lebih cepat aktif tanpa tertahan cache lama.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
@@ -27,4 +38,5 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), dan p
 - **UI & Pengalaman Pengguna**:
   - Tema gelap/terang netral monokrom (mengikuti preferensi OS + toggle), tombol `Sesi Baru`, panduan penggunaan in-app (`?`), serta notifikasi toast pojok kanan bawah dengan live countdown line.
 
+[1.1.0]: https://github.com/hoirilm/DiffForge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hoirilm/DiffForge/releases/tag/v1.0.0
