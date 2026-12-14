@@ -1,0 +1,124 @@
+import { ArrowLeftRight, FileText, GitCompare, Trash2 } from 'lucide-react';
+
+interface TextScratchpadProps {
+  incomingText: string;
+  currentText: string;
+  onIncomingChange: (value: string) => void;
+  onCurrentChange: (value: string) => void;
+  onCompare: () => void;
+  onSwap: () => void;
+  onClear: () => void;
+  onLoadSample: (kind: 'json' | 'csv') => void;
+}
+
+export function TextScratchpad({
+  incomingText,
+  currentText,
+  onIncomingChange,
+  onCurrentChange,
+  onCompare,
+  onSwap,
+  onClear,
+  onLoadSample,
+}: TextScratchpadProps) {
+  const hasContent = incomingText.length > 0 || currentText.length > 0;
+
+  return (
+    <main className="scratchpad-shell">
+      <div className="scratchpad-bar">
+        <div className="scratchpad-title">
+          <FileText size={13} strokeWidth={1.75} />
+          <span>Paste dua potongan teks, JSON, CSV, SQL, atau log untuk dibandingkan</span>
+        </div>
+
+        <div className="scratchpad-actions">
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => onLoadSample('json')}
+          >
+            Contoh JSON
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => onLoadSample('csv')}
+          >
+            Contoh CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={onSwap}
+            disabled={!hasContent}
+            title="Tukar teks Incoming & Current"
+          >
+            <ArrowLeftRight size={12} />
+            Tukar
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={onClear}
+            disabled={!hasContent}
+            title="Kosongkan kedua kotak"
+          >
+            <Trash2 size={12} />
+            Bersihkan
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={onCompare}
+            disabled={!hasContent}
+          >
+            <GitCompare size={12} />
+            Bandingkan
+          </button>
+        </div>
+      </div>
+
+      <div className="scratchpad-grid">
+        <div className="scratchpad-col">
+          <div className="scratchpad-col-head">
+            <span className="split-col-title">
+              <span className="folder-dot incoming" aria-hidden="true" />
+              Incoming (Left)
+            </span>
+            <span className="scratchpad-meta">
+              {incomingText ? `${incomingText.split('\n').length} baris` : 'Kosong'}
+            </span>
+          </div>
+          <textarea
+            className="scratchpad-textarea scroller"
+            value={incomingText}
+            onChange={(e) => onIncomingChange(e.target.value)}
+            placeholder="Paste teks Incoming di sini…"
+            spellCheck={false}
+            aria-label="Teks Incoming"
+          />
+        </div>
+
+        <div className="scratchpad-col">
+          <div className="scratchpad-col-head">
+            <span className="split-col-title">
+              <span className="folder-dot current" aria-hidden="true" />
+              Current (Right)
+            </span>
+            <span className="scratchpad-meta">
+              {currentText ? `${currentText.split('\n').length} baris` : 'Kosong'}
+            </span>
+          </div>
+          <textarea
+            className="scratchpad-textarea scroller"
+            value={currentText}
+            onChange={(e) => onCurrentChange(e.target.value)}
+            placeholder="Paste teks Current di sini…"
+            spellCheck={false}
+            aria-label="Teks Current"
+          />
+        </div>
+      </div>
+    </main>
+  );
+}
