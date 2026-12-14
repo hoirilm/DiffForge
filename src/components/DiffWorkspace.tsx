@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
+  Check,
   Download,
   RotateCcw,
   Trash2,
@@ -15,6 +17,7 @@ import { ImageDiffView, isImageFilePath } from './ImageDiffView';
 import { CsvStructuredDiffView, JsonStructuredDiffView } from './StructuredDiffView';
 import type {
   ChangeSegment,
+  CompareMode,
   EqualSegment,
   FileDiffItem,
   FileResolutionState,
@@ -25,6 +28,7 @@ import type {
 } from '../types/diff';
 
 interface DiffWorkspaceProps {
+  compareMode: CompareMode;
   file: FileDiffItem | null;
   resolution?: FileResolutionState;
   viewMode: ViewMode;
@@ -47,6 +51,7 @@ function formatBytes(bytes: number): string {
 }
 
 export function DiffWorkspace({
+  compareMode,
   file,
   resolution,
   viewMode,
@@ -274,6 +279,12 @@ export function DiffWorkspace({
     );
   };
 
+  const isTextMode = compareMode === 'text';
+  const displayName = isTextMode ? 'Perbandingan Teks' : file.path;
+  const textCharCount = (file.current?.text ?? file.incoming?.text ?? '').length;
+  const textLineCount =
+    file.segments.reduce((acc, s) => (s.type === 'equal' ? acc + s.lines.length : acc), 0);
+
   return (
     <main className="diff-pane">
       <div className="diff-header">
@@ -287,9 +298,21 @@ export function DiffWorkspace({
               ? 'D'
               : '='}
           </span>
-          <span className="diff-filepath" title={file.path}>
-            {file.path}
+          <span className="diff-filepath" title={displayName}>
+            {displayName}
           </span>
+          {file.status === 'unchanged' && (
+            <span className="verdict-badge identical">
+              <Check size={12} strokeWidth={2.2} />
+              Identical
+            </span>
+          )}
+          {file.status === 'modified' && (
+            <span className="verdict-badge diff">
+              <AlertCircle size={12} strokeWidth={2} />
+              Berbeda
+            </span>
+          )}
           {!file.isBinary && (file.addedLines > 0 || file.removedLines > 0) && (
             <span className="diff-delta">
               <span className="plus">+{file.addedLines}</span>
@@ -418,7 +441,9 @@ export function DiffWorkspace({
         </div>
       </div>
 
-      {file.status === 'modified' && !file.isBinary && effectiveViewMode === 'split' && (
+      {(file.status === 'modified' || file.status === 'unchanged') &&
+        !file.isBinary &&
+        effectiveViewMode === 'split' && (
         <div className="split-columns-header">
           <div className="split-col-label">
             <span className="split-col-title">
@@ -555,8 +580,14 @@ export function DiffWorkspace({
           </>
         ) : file.status === 'unchanged' ? (
           <div>
-            <div className="file-action-banner">
-              <div className="banner-desc">Isi file identik antara Incoming dan Current.</div>
+            <div className="file-action-banner identical">
+              <div className="identical-banner-row">
+                <Check size={14} strokeWidth={2.2} />
+                <span>
+                  <strong>Identical</strong> — {isTextMode ? 'Teks' : 'Isi file'} Incoming dan
+                  Current sama persis ({textLineCount} baris · {textCharCount} karakter).
+                </span>
+              </div>
             </div>
             {file.segments.map((seg, idx) =>
               seg.type === 'equal' ? renderEqualLines(seg, idx, true, true) : null

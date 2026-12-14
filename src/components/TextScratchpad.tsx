@@ -1,4 +1,4 @@
-import { ArrowLeftRight, FileText, GitCompare, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Check, FileText, GitCompare, Trash2 } from 'lucide-react';
 
 interface TextScratchpadProps {
   incomingText: string;
@@ -22,13 +22,31 @@ export function TextScratchpad({
   onLoadSample,
 }: TextScratchpadProps) {
   const hasContent = incomingText.length > 0 || currentText.length > 0;
+  const bothFilled = incomingText.length > 0 && currentText.length > 0;
+  const normIncoming = incomingText.replace(/\r\n/g, '\n');
+  const normCurrent = currentText.replace(/\r\n/g, '\n');
+  const isExactIdentical = bothFilled && normIncoming === normCurrent;
+  const isWhitespaceOnlyDiff =
+    bothFilled && !isExactIdentical && normIncoming.trim() === normCurrent.trim();
 
   return (
     <main className="scratchpad-shell">
       <div className="scratchpad-bar">
         <div className="scratchpad-title">
           <FileText size={13} strokeWidth={1.75} />
-          <span>Paste dua potongan teks, JSON, CSV, SQL, atau log untuk dibandingkan</span>
+          <span>Paste dua potongan teks, JSON, CSV, SQL, atau log</span>
+          {bothFilled &&
+            (isExactIdentical ? (
+              <span className="verdict-badge identical">
+                <Check size={12} strokeWidth={2.2} />
+                Identical
+              </span>
+            ) : (
+              <span className="verdict-badge diff">
+                <AlertCircle size={12} strokeWidth={2} />
+                {isWhitespaceOnlyDiff ? 'Berbeda (spasi/baris baru)' : 'Berbeda'}
+              </span>
+            ))}
         </div>
 
         <div className="scratchpad-actions">

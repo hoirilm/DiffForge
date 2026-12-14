@@ -932,6 +932,7 @@ LP-05,Laptop Stand,190000,12
           )}
 
           <DiffWorkspace
+            compareMode={compareMode}
             file={activeFile}
             resolution={activeFile ? resolutions[activeFile.path] : undefined}
             viewMode={viewMode}
