@@ -4,8 +4,6 @@ Semua perubahan penting pada proyek **DiffForge** dicatat dalam file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), dan proyek ini mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
-## [Unreleased]
-
 ## [1.0.0] - 2026-12-14
 
 ### Added
@@ -29,5 +27,4 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), dan p
 - **UI & Pengalaman Pengguna**:
   - Tema gelap/terang netral monokrom (mengikuti preferensi OS + toggle), tombol `Sesi Baru`, panduan penggunaan in-app (`?`), serta notifikasi toast pojok kanan bawah dengan live countdown line.
 
-[Unreleased]: https://github.com/hoirilm/DiffForge/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/hoirilm/DiffForge/releases/tag/v1.0.0
