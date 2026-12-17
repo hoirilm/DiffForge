@@ -382,3 +382,20 @@ export function filterTreeNodes(
 
   return visit(nodes);
 }
+
+/**
+ * Collect all folder paths recursively from a tree (for collapse/expand all actions).
+ */
+export function collectFolderPaths(nodes: TreeNode[]): string[] {
+  const paths: string[] = [];
+  const walk = (list: TreeNode[]) => {
+    for (const node of list) {
+      if (node.type === 'folder') {
+        paths.push(node.path);
+        if (node.children) walk(node.children);
+      }
+    }
+  };
+  walk(nodes);
+  return paths;
+}

@@ -405,3 +405,39 @@ export function computeCsvTableDiff(
     changedRows: rows.filter((r) => r.status !== 'unchanged').length,
   };
 }
+
+export interface BeautifyJsonResult {
+  ok: boolean;
+  formatted: string;
+  changed: boolean;
+  error?: string;
+}
+
+/**
+ * Pretty-print a JSON string with consistent indentation.
+ * Leaves empty/whitespace-only text unchanged and returns a parse error for invalid JSON.
+ */
+export function beautifyJsonText(text: string, indent = 2): BeautifyJsonResult {
+  const cleaned = text.replace(/^\uFEFF/, '').trim();
+  if (!cleaned) {
+    return { ok: true, formatted: text, changed: false };
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(cleaned);
+    const formatted = JSON.stringify(parsed, null, indent);
+    const normalizedOriginal = text.replace(/\r\n/g, '\n');
+    return {
+      ok: true,
+      formatted,
+      changed: normalizedOriginal !== formatted,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      formatted: text,
+      changed: false,
+      error: err instanceof Error ? err.message : 'Format JSON tidak valid',
+    };
+  }
+}

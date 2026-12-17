@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
   ChevronRight,
+  CopyMinus,
+  CopyPlus,
   File,
   Folder,
   FolderOpen,
   Search,
 } from 'lucide-react';
 import { isFileResolved } from '../engine/diffEngine';
+import { collectFolderPaths } from '../engine/folderTree';
 import type { FileResolutionState, TreeFilter, TreeNode, TreeStats } from '../types/diff';
 
 interface SidebarTreeProps {
@@ -53,6 +56,10 @@ export function SidebarTree({
     }
   }, [searchQuery]);
 
+  const allFolderPaths = useMemo(() => collectFolderPaths(nodes), [nodes]);
+  const hasFolders = allFolderPaths.length > 0;
+  const allCollapsed = hasFolders && allFolderPaths.every((p) => collapsed.has(p));
+
   const toggleFolder = (path: string) => {
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -60,6 +67,14 @@ export function SidebarTree({
       else next.add(path);
       return next;
     });
+  };
+
+  const handleToggleAllFolders = () => {
+    if (allCollapsed) {
+      setCollapsed(new Set());
+    } else {
+      setCollapsed(new Set(allFolderPaths));
+    }
   };
 
   const renderNodes = (list: TreeNode[], depth: number) =>
@@ -151,16 +166,32 @@ export function SidebarTree({
           </span>
         </div>
 
-        <div className="search-box">
-          <Search size={12} aria-hidden="true" />
-          <input
-            type="search"
-            className="search-input"
-            placeholder="Filter file…"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            aria-label="Filter file atau folder"
-          />
+        <div className="sidebar-search-row">
+          <div className="search-box">
+            <Search size={12} aria-hidden="true" />
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Filter file…"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              aria-label="Filter file atau folder"
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn-icon sidebar-collapse-btn"
+            onClick={handleToggleAllFolders}
+            disabled={!hasFolders}
+            title={allCollapsed ? 'Buka semua folder' : 'Tutup semua folder'}
+            aria-label={allCollapsed ? 'Buka semua folder' : 'Tutup semua folder'}
+          >
+            {allCollapsed ? (
+              <CopyPlus size={14} aria-hidden="true" />
+            ) : (
+              <CopyMinus size={14} aria-hidden="true" />
+            )}
+          </button>
         </div>
 
         <div className="filter-tabs" role="tablist" aria-label="Filter status file">

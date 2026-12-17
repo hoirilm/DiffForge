@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyJsonPathChoice,
+  beautifyJsonText,
   computeCsvTableDiff,
   computeSemanticJsonDiff,
 } from '../structuredDiff';
@@ -43,5 +44,28 @@ describe('structuredDiff', () => {
 
     expect(byKey.rows.find((r) => r.key === 'C3')?.status).toBe('removed');
     expect(byKey.rows.find((r) => r.key === 'D4')?.status).toBe('added');
+  });
+
+  it('beautifies minified JSON text and reports errors on invalid JSON', () => {
+    const minified = '{"service":"payment-api","database":{"poolMax":25,"ssl":true}}';
+    const res = beautifyJsonText(minified);
+    expect(res.ok).toBe(true);
+    expect(res.changed).toBe(true);
+    expect(res.formatted).toBe(
+      '{\n  "service": "payment-api",\n  "database": {\n    "poolMax": 25,\n    "ssl": true\n  }\n}'
+    );
+
+    const alreadyPretty = beautifyJsonText(res.formatted);
+    expect(alreadyPretty.ok).toBe(true);
+    expect(alreadyPretty.changed).toBe(false);
+
+    const emptyRes = beautifyJsonText('   ');
+    expect(emptyRes.ok).toBe(true);
+    expect(emptyRes.changed).toBe(false);
+
+    const invalid = beautifyJsonText('{invalid json}');
+    expect(invalid.ok).toBe(false);
+    expect(invalid.formatted).toBe('{invalid json}');
+    expect(invalid.error).toBeTruthy();
   });
 });

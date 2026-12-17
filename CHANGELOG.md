@@ -4,6 +4,14 @@ Semua perubahan penting pada proyek **DiffForge** dicatat dalam file ini.
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), dan proyek ini mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- **Tombol Collapse / Expand All Folder di Sidebar**:
+  - Tombol aksi cepat bergaya VS Code di samping kolom `Filter file…` untuk menutup seluruh folder di tree secara rekursif sekaligus (`Tutup semua folder`), dan otomatis berubah menjadi `Buka semua folder` saat semua folder sudah tertutup.
+- **Tombol Beautify JSON di Mode Teks**:
+  - Tombol `Beautify JSON` pada halaman Compare Teks untuk merapikan JSON object/array di kotak **Incoming (Left)** dan **Current (Right)** sekaligus dengan indentasi 2 spasi, lengkap dengan validasi dan notifikasi toast bila format JSON tidak valid.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
@@ -38,5 +46,6 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/), dan p
 - **UI & Pengalaman Pengguna**:
   - Tema gelap/terang netral monokrom (mengikuti preferensi OS + toggle), tombol `Sesi Baru`, panduan penggunaan in-app (`?`), serta notifikasi toast pojok kanan bawah dengan live countdown line.
 
+[1.2.0]: https://github.com/hoirilm/DiffForge/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/hoirilm/DiffForge/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hoirilm/DiffForge/releases/tag/v1.0.0

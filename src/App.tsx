@@ -45,6 +45,7 @@ import {
   readSingleFileFromInput,
 } from './engine/fsAdapter';
 import { runSmartAutoResolve } from './engine/smartResolver';
+import { beautifyJsonText } from './engine/structuredDiff';
 import { useColorScheme } from './hooks/useColorScheme';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { useToast } from './hooks/useToast';
@@ -461,6 +462,52 @@ LP-05,Laptop Stand,190000,12
 `);
     }
   }, []);
+
+  const handleBeautifyJson = useCallback(() => {
+    const hasIncoming = draftIncomingText.trim().length > 0;
+    const hasCurrent = draftCurrentText.trim().length > 0;
+    if (!hasIncoming && !hasCurrent) return;
+
+    const incRes = hasIncoming ? beautifyJsonText(draftIncomingText) : null;
+    const curRes = hasCurrent ? beautifyJsonText(draftCurrentText) : null;
+
+    if (incRes?.ok) setDraftIncomingText(incRes.formatted);
+    if (curRes?.ok) setDraftCurrentText(curRes.formatted);
+
+    const incFailed = incRes !== null && !incRes.ok;
+    const curFailed = curRes !== null && !curRes.ok;
+
+    if (incFailed && curFailed) {
+      pushToast('Format JSON tidak valid di Incoming dan Current.', 'error');
+      return;
+    }
+
+    if (incFailed) {
+      pushToast(
+        curRes?.changed
+          ? `Current dirapikan, tetapi JSON Incoming tidak valid: ${incRes.error}`
+          : `JSON Incoming tidak valid: ${incRes.error}`,
+        'error'
+      );
+      return;
+    }
+
+    if (curFailed) {
+      pushToast(
+        incRes?.changed
+          ? `Incoming dirapikan, tetapi JSON Current tidak valid: ${curRes.error}`
+          : `JSON Current tidak valid: ${curRes.error}`,
+        'error'
+      );
+      return;
+    }
+
+    if (incRes?.changed || curRes?.changed) {
+      pushToast('JSON berhasil dirapikan.', 'success');
+    } else {
+      pushToast('Format JSON sudah rapi.', 'info');
+    }
+  }, [draftIncomingText, draftCurrentText, pushToast]);
 
   const handleCopyMergedText = useCallback(async () => {
     if (!activeFile) return;
@@ -886,6 +933,7 @@ LP-05,Laptop Stand,190000,12
             onIncomingChange={setDraftIncomingText}
             onCurrentChange={setDraftCurrentText}
             onCompare={handleComparePastedText}
+            onBeautifyJson={handleBeautifyJson}
             onSwap={() => {
               setDraftIncomingText(draftCurrentText);
               setDraftCurrentText(draftIncomingText);

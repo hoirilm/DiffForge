@@ -1,4 +1,12 @@
-import { AlertCircle, ArrowLeftRight, Check, FileText, GitCompare, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeftRight,
+  Braces,
+  Check,
+  FileText,
+  GitCompare,
+  Trash2,
+} from 'lucide-react';
 
 interface TextScratchpadProps {
   incomingText: string;
@@ -6,6 +14,7 @@ interface TextScratchpadProps {
   onIncomingChange: (value: string) => void;
   onCurrentChange: (value: string) => void;
   onCompare: () => void;
+  onBeautifyJson: () => void;
   onSwap: () => void;
   onClear: () => void;
   onLoadSample: (kind: 'json' | 'csv') => void;
@@ -17,11 +26,13 @@ export function TextScratchpad({
   onIncomingChange,
   onCurrentChange,
   onCompare,
+  onBeautifyJson,
   onSwap,
   onClear,
   onLoadSample,
 }: TextScratchpadProps) {
   const hasContent = incomingText.length > 0 || currentText.length > 0;
+  const hasNonEmptyContent = incomingText.trim().length > 0 || currentText.trim().length > 0;
   const bothFilled = incomingText.length > 0 && currentText.length > 0;
   const normIncoming = incomingText.replace(/\r\n/g, '\n');
   const normCurrent = currentText.replace(/\r\n/g, '\n');
@@ -63,6 +74,16 @@ export function TextScratchpad({
             onClick={() => onLoadSample('csv')}
           >
             Contoh CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={onBeautifyJson}
+            disabled={!hasNonEmptyContent}
+            title="Rapikan format JSON object (indent 2 spasi)"
+          >
+            <Braces size={12} aria-hidden="true" />
+            Beautify JSON
           </button>
           <button
             type="button"

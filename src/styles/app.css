@@ -414,10 +414,27 @@ body,
   color: var(--sem-del);
 }
 
+.sidebar-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-collapse-btn {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.sidebar-collapse-btn:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 
 .search-box svg {

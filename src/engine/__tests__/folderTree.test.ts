@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildFolderTree,
+  collectFolderPaths,
   compareFolders,
   compareSingleFiles,
   DEFAULT_IGNORE_PATTERNS,
@@ -74,6 +75,8 @@ describe('folderTree', () => {
     });
     const unresolvedSrc = unresolvedOnly.find((n) => n.name === 'src');
     expect(unresolvedSrc?.children?.length).toBe(2); // a.ts + nested(onlyCurrent.ts)
+
+    expect(collectFolderPaths(tree)).toEqual(['src', 'src/nested']);
   });
 
   it('compares two individual files directly even when filenames differ', () => {
