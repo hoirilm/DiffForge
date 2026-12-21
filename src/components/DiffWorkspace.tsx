@@ -1,17 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
   Check,
   Download,
+  GitMerge,
   RotateCcw,
+  Search,
   Trash2,
   UnfoldVertical,
 } from 'lucide-react';
 import { buildMergedText, countResolvedHunks } from '../engine/diffEngine';
 import { downloadSingleMergedFile } from '../engine/exporter';
+import {
+  findTextMatches,
+  splitHighlightChunks,
+  textContainsQuery,
+} from '../engine/searchUtils';
 import { isCsvOrTsvPath, parseDelimitedTable } from '../engine/structuredDiff';
+import { ActionMenu, type ActionMenuItem } from './ActionMenu';
+import { FindBar } from './FindBar';
 import { HunkBlock } from './HunkBlock';
 import { ImageDiffView, isImageFilePath } from './ImageDiffView';
 import { CsvStructuredDiffView, JsonStructuredDiffView } from './StructuredDiffView';
@@ -50,6 +59,21 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function renderHighlightedLine(text: string, query: string, caseSensitive: boolean) {
+  if (!query) return text;
+  const chunks = splitHighlightChunks(text, query, caseSensitive);
+  if (chunks.length === 1 && !chunks[0].isMatch) return text;
+  return chunks.map((chunk, i) =>
+    chunk.isMatch ? (
+      <mark key={i} className="search-mark" data-search-match="true">
+        {chunk.text}
+      </mark>
+    ) : (
+      <span key={i}>{chunk.text}</span>
+    )
+  );
+}
+
 export function DiffWorkspace({
   compareMode,
   file,
@@ -66,18 +90,37 @@ export function DiffWorkspace({
   onSetManualOverride,
   onResolveHunkWithAi,
 }: DiffWorkspaceProps) {
+  const diffContentRef = useRef<HTMLDivElement>(null);
+  const resultTextareaRef = useRef<HTMLTextAreaElement>(null);
+
   const [expandedEquals, setExpandedEquals] = useState<Set<number>>(() => new Set());
   const [focusedHunkIdx, setFocusedHunkIdx] = useState<number>(0);
+
+  // In-diff Search state
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [domMatchCount, setDomMatchCount] = useState(0);
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
 
   useEffect(() => {
     setExpandedEquals(new Set());
     setFocusedHunkIdx(0);
+    setActiveMatchIdx(0);
   }, [file?.path]);
 
+  // Global Cmd/Ctrl+F opens in-diff search; Alt+Arrow jumps hunks
   useEffect(() => {
-    if (!file || file.hunkCount === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!e.altKey) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+        if (file && !file.isBinary) {
+          e.preventDefault();
+          setFindOpen(true);
+        }
+        return;
+      }
+
+      if (!file || file.hunkCount === 0 || !e.altKey) return;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setFocusedHunkIdx((prev) => {
@@ -107,7 +150,7 @@ export function DiffWorkspace({
     return buildMergedText(file, resolution);
   }, [file, resolution]);
 
-  // Detect optional structured views cleanly (JSON / CSV / Visual SVG) without cluttering regular code files
+  // Detect optional structured views cleanly (JSON / CSV / Visual SVG)
   const structuredKind = useMemo<'json' | 'csv' | 'tsv' | 'svg' | null>(() => {
     if (!file || file.isBinary || file.status !== 'modified') return null;
     const cur = file.current?.text ?? '';
@@ -117,7 +160,6 @@ export function DiffWorkspace({
     if (file.path.toLowerCase().endsWith('.tsv')) return 'tsv';
     if (isCsvOrTsvPath(file.path)) return 'csv';
 
-    // Check valid JSON (works even in Quick Paste Teks mode!)
     const trimCur = cur.trim();
     const trimInc = inc.trim();
     if (
@@ -133,7 +175,6 @@ export function DiffWorkspace({
       }
     }
 
-    // Auto-detect pasted CSV in scratchpad (2+ rows with >= 2 consistent columns)
     if (file.path === 'pasted.txt' && cur.includes(',') && inc.includes(',')) {
       const curRows = parseDelimitedTable(cur, ',');
       const incRows = parseDelimitedTable(inc, ',');
@@ -153,6 +194,83 @@ export function DiffWorkspace({
 
   const effectiveViewMode: ViewMode =
     viewMode === 'structured' && !structuredKind ? 'split' : viewMode;
+
+  const activeQuery = findOpen ? findQuery : '';
+
+  // Textarea matches when in `result` (Hasil) tab
+  const resultMatches = useMemo(() => {
+    if (!activeQuery || effectiveViewMode !== 'result') return [];
+    return findTextMatches(mergedPreview, activeQuery, caseSensitive);
+  }, [activeQuery, effectiveViewMode, mergedPreview, caseSensitive]);
+
+  const totalMatches = effectiveViewMode === 'result' ? resultMatches.length : domMatchCount;
+  const safeActiveMatchIdx = totalMatches > 0 ? activeMatchIdx % totalMatches : 0;
+
+  // Highlight active DOM `<mark>` match and scroll smoothly into view
+  useEffect(() => {
+    if (effectiveViewMode === 'result') {
+      setDomMatchCount(0);
+      return;
+    }
+    const container = diffContentRef.current;
+    if (!container) return;
+
+    const marks = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-search-match="true"]')
+    );
+    setDomMatchCount(marks.length);
+
+    marks.forEach((m) => m.classList.remove('active'));
+    if (marks.length > 0) {
+      const idx = activeMatchIdx % marks.length;
+      const target = marks[idx];
+      if (target) {
+        target.classList.add('active');
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }, [
+    activeQuery,
+    caseSensitive,
+    activeMatchIdx,
+    effectiveViewMode,
+    file?.path,
+    expandedEquals,
+  ]);
+
+  // Reset match index when query changes
+  useEffect(() => {
+    setActiveMatchIdx(0);
+  }, [findQuery, caseSensitive, effectiveViewMode]);
+
+  // Scroll Result textarea to match when searching in `Hasil` tab
+  const revealResultMatch = useCallback(
+    (idx: number, focusTextarea: boolean) => {
+      const m = resultMatches[idx];
+      const ta = resultTextareaRef.current;
+      if (!m || !ta) return;
+      const lineHeight = 20;
+      ta.scrollTop = Math.max(0, (m.line - 1) * lineHeight - ta.clientHeight / 2 + 12);
+      if (focusTextarea) ta.focus({ preventScroll: true });
+      ta.setSelectionRange(m.start, m.end);
+    },
+    [resultMatches]
+  );
+
+  useEffect(() => {
+    if (effectiveViewMode === 'result' && resultMatches.length > 0) {
+      revealResultMatch(safeActiveMatchIdx, false);
+    }
+  }, [effectiveViewMode, resultMatches, safeActiveMatchIdx, revealResultMatch]);
+
+  const jumpSearchMatch = (delta: number) => {
+    if (totalMatches === 0) return;
+    const next = (safeActiveMatchIdx + delta + totalMatches) % totalMatches;
+    setActiveMatchIdx(next);
+    if (effectiveViewMode === 'result') {
+      revealResultMatch(next, true);
+    }
+  };
 
   if (!file) {
     return (
@@ -182,7 +300,11 @@ export function DiffWorkspace({
     isFirst: boolean,
     isLast: boolean
   ) => {
-    const isExpanded = expandedEquals.has(segIdx);
+    const hasSearchMatchInSeg =
+      Boolean(activeQuery) &&
+      seg.lines.some((line) => textContainsQuery(line, activeQuery, caseSensitive));
+
+    const isExpanded = expandedEquals.has(segIdx) || hasSearchMatchInSeg;
     const total = seg.lines.length;
     const threshold = contextLines * 2 + 2;
 
@@ -198,12 +320,16 @@ export function DiffWorkspace({
                   <div className="code-line split-left">
                     <span className="line-num">{seg.incomingStartLine + offset}</span>
                     <span className="line-sign" />
-                    <span className="line-code">{line}</span>
+                    <span className="line-code">
+                      {renderHighlightedLine(line, activeQuery, caseSensitive)}
+                    </span>
                   </div>
                   <div className="code-line">
                     <span className="line-num">{seg.currentStartLine + offset}</span>
                     <span className="line-sign" />
-                    <span className="line-code">{line}</span>
+                    <span className="line-code">
+                      {renderHighlightedLine(line, activeQuery, caseSensitive)}
+                    </span>
                   </div>
                 </div>
               );
@@ -221,7 +347,9 @@ export function DiffWorkspace({
                 <span className="line-num">{seg.incomingStartLine + offset}</span>
                 <span className="line-num">{seg.currentStartLine + offset}</span>
                 <span className="line-sign" />
-                <span className="line-code">{line}</span>
+                <span className="line-code">
+                  {renderHighlightedLine(line, activeQuery, caseSensitive)}
+                </span>
               </div>
             );
           })}
@@ -272,7 +400,9 @@ export function DiffWorkspace({
             <span className="line-num">{variant === 'add' ? idx + 1 : ''}</span>
             <span className="line-num">{variant === 'del' ? idx + 1 : ''}</span>
             <span className="line-sign">{variant === 'add' ? '+' : '-'}</span>
-            <span className="line-code">{line}</span>
+            <span className="line-code">
+              {renderHighlightedLine(line, activeQuery, caseSensitive)}
+            </span>
           </div>
         ))}
       </div>
@@ -282,8 +412,50 @@ export function DiffWorkspace({
   const isTextMode = compareMode === 'text';
   const displayName = isTextMode ? 'Perbandingan Teks' : file.path;
   const textCharCount = (file.current?.text ?? file.incoming?.text ?? '').length;
-  const textLineCount =
-    file.segments.reduce((acc, s) => (s.type === 'equal' ? acc + s.lines.length : acc), 0);
+  const textLineCount = file.segments.reduce(
+    (acc, s) => (s.type === 'equal' ? acc + s.lines.length : acc),
+    0
+  );
+
+  // Compact dropdown menu for bulk file actions + file download (keeps toolbar short!)
+  const fileActionMenuItems: ActionMenuItem[] = [
+    ...(file.status === 'modified' && !file.isBinary
+      ? [
+          {
+            id: 'all-incoming',
+            label: 'Pilih Semua Incoming',
+            icon: <GitMerge size={13} />,
+            onSelect: () => onChooseAllHunks(file.path, 'incoming'),
+          },
+          {
+            id: 'all-current',
+            label: 'Pilih Semua Current',
+            icon: <GitMerge size={13} />,
+            onSelect: () => onChooseAllHunks(file.path, 'current'),
+          },
+          {
+            id: 'all-both',
+            label: 'Gabungkan Semua (Both)',
+            icon: <GitMerge size={13} />,
+            onSelect: () => onChooseAllHunks(file.path, 'both-current-first'),
+          },
+          {
+            id: 'reset-file',
+            label: 'Reset Pilihan File Ini',
+            icon: <RotateCcw size={13} />,
+            separatorBefore: true,
+            onSelect: () => onChooseAllHunks(file.path, 'unresolved'),
+          },
+        ]
+      : []),
+    {
+      id: 'download-file',
+      label: 'Download File Hasil Merge',
+      icon: <Download size={13} />,
+      separatorBefore: file.status === 'modified' && !file.isBinary,
+      onSelect: () => downloadSingleMergedFile(file, resolution),
+    },
+  ];
 
   return (
     <main className="diff-pane">
@@ -321,7 +493,7 @@ export function DiffWorkspace({
           )}
           {file.status === 'modified' && !file.isBinary && (
             <span className="diff-hunk-progress">
-              · {resolvedHunks}/{file.hunkCount} hunk
+              · {resolvedHunks}/{file.hunkCount}
             </span>
           )}
         </div>
@@ -347,122 +519,117 @@ export function DiffWorkspace({
               >
                 <ArrowDown size={13} />
               </button>
-
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onChooseAllHunks(file.path, 'incoming')}
-                title="Pilih Incoming untuk semua blok di file ini"
-              >
-                All Incoming
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onChooseAllHunks(file.path, 'current')}
-                title="Pilih Current untuk semua blok di file ini"
-              >
-                All Current
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onChooseAllHunks(file.path, 'both-current-first')}
-                title="Gabungkan keduanya untuk semua blok di file ini"
-              >
-                All Both
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-icon btn-ghost"
-                onClick={() => onChooseAllHunks(file.path, 'unresolved')}
-                title="Reset pilihan file ini"
-                aria-label="Reset pilihan file ini"
-              >
-                <RotateCcw size={12} />
-              </button>
-
-              <div className="segmented" role="tablist" aria-label="Mode tampilan diff">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveViewMode === 'split'}
-                  className={effectiveViewMode === 'split' ? 'active' : ''}
-                  onClick={() => onViewModeChange('split')}
-                >
-                  Split
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveViewMode === 'unified'}
-                  className={effectiveViewMode === 'unified' ? 'active' : ''}
-                  onClick={() => onViewModeChange('unified')}
-                >
-                  Unified
-                </button>
-                {structuredKind && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveViewMode === 'structured'}
-                    className={effectiveViewMode === 'structured' ? 'active' : ''}
-                    onClick={() => onViewModeChange('structured')}
-                  >
-                    {structuredKind === 'json'
-                      ? 'JSON'
-                      : structuredKind === 'svg'
-                      ? 'Visual'
-                      : 'Tabel'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveViewMode === 'result'}
-                  className={effectiveViewMode === 'result' ? 'active' : ''}
-                  onClick={() => onViewModeChange('result')}
-                >
-                  Hasil
-                </button>
-              </div>
             </>
           )}
 
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            onClick={() => downloadSingleMergedFile(file, resolution)}
-            title="Download file hasil merge ini"
-          >
-            <Download size={12} />
-            File
-          </button>
+          {!file.isBinary && (
+            <button
+              type="button"
+              className={`btn btn-sm btn-ghost ${findOpen ? 'active' : ''}`}
+              onClick={() => setFindOpen((prev) => !prev)}
+              title="Cari teks di dalam tampilan ini (Cmd/Ctrl+F)"
+            >
+              <Search size={12} />
+              Cari
+            </button>
+          )}
+
+          {file.status === 'modified' && !file.isBinary && (
+            <div className="segmented" role="tablist" aria-label="Mode tampilan diff">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveViewMode === 'split'}
+                className={effectiveViewMode === 'split' ? 'active' : ''}
+                onClick={() => onViewModeChange('split')}
+              >
+                Split
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveViewMode === 'unified'}
+                className={effectiveViewMode === 'unified' ? 'active' : ''}
+                onClick={() => onViewModeChange('unified')}
+              >
+                Unified
+              </button>
+              {structuredKind && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectiveViewMode === 'structured'}
+                  className={effectiveViewMode === 'structured' ? 'active' : ''}
+                  onClick={() => onViewModeChange('structured')}
+                >
+                  {structuredKind === 'json'
+                    ? 'JSON'
+                    : structuredKind === 'svg'
+                    ? 'Visual'
+                    : 'Tabel'}
+                </button>
+              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveViewMode === 'result'}
+                className={effectiveViewMode === 'result' ? 'active' : ''}
+                onClick={() => onViewModeChange('result')}
+              >
+                Hasil
+              </button>
+            </div>
+          )}
+
+          <ActionMenu title="Aksi file & merge massal" items={fileActionMenuItems} />
         </div>
       </div>
+
+      {findOpen && !file.isBinary && (
+        <FindBar
+          query={findQuery}
+          caseSensitive={caseSensitive}
+          matchCount={totalMatches}
+          activeIndex={safeActiveMatchIdx}
+          activeMeta={
+            effectiveViewMode === 'result' && resultMatches[safeActiveMatchIdx]
+              ? `baris ${resultMatches[safeActiveMatchIdx].line}`
+              : undefined
+          }
+          placeholder="Cari di dalam diff…"
+          onQueryChange={setFindQuery}
+          onToggleCaseSensitive={() => setCaseSensitive((prev) => !prev)}
+          onPrev={() => jumpSearchMatch(-1)}
+          onNext={() => jumpSearchMatch(1)}
+          onClose={() => {
+            setFindOpen(false);
+            setFindQuery('');
+          }}
+        />
+      )}
 
       {(file.status === 'modified' || file.status === 'unchanged') &&
         !file.isBinary &&
         effectiveViewMode === 'split' && (
-        <div className="split-columns-header">
-          <div className="split-col-label">
-            <span className="split-col-title">
-              <span className="folder-dot incoming" aria-hidden="true" />
-              Incoming (Left)
-            </span>
-            <span className="split-col-folder">{incomingFolderName}</span>
+          <div className="split-columns-header">
+            <div className="split-col-label">
+              <span className="split-col-title">
+                <span className="folder-dot incoming" aria-hidden="true" />
+                Incoming (Left)
+              </span>
+              <span className="split-col-folder">{incomingFolderName}</span>
+            </div>
+            <div className="split-col-label">
+              <span className="split-col-title">
+                <span className="folder-dot current" aria-hidden="true" />
+                Current (Right)
+              </span>
+              <span className="split-col-folder">{currentFolderName}</span>
+            </div>
           </div>
-          <div className="split-col-label">
-            <span className="split-col-title">
-              <span className="folder-dot current" aria-hidden="true" />
-              Current (Right)
-            </span>
-            <span className="split-col-folder">{currentFolderName}</span>
-          </div>
-        </div>
-      )}
+        )}
 
-      <div className="diff-content scroller">
+      <div ref={diffContentRef} className="diff-content scroller">
         {file.isBinary && isImageFilePath(file.path) ? (
           <ImageDiffView
             file={file}
@@ -598,6 +765,8 @@ export function DiffWorkspace({
             currentText={file.current?.text ?? ''}
             incomingText={file.incoming?.text ?? ''}
             mergedText={mergedPreview}
+            searchQuery={activeQuery}
+            searchCaseSensitive={caseSensitive}
             onUpdateMergedText={(nextText) => onSetManualOverride(file.path, nextText)}
           />
         ) : effectiveViewMode === 'structured' &&
@@ -606,6 +775,8 @@ export function DiffWorkspace({
             currentText={file.current?.text ?? ''}
             incomingText={file.incoming?.text ?? ''}
             delimiter={structuredKind === 'tsv' ? '\t' : ','}
+            searchQuery={activeQuery}
+            searchCaseSensitive={caseSensitive}
           />
         ) : effectiveViewMode === 'structured' && structuredKind === 'svg' ? (
           <ImageDiffView
@@ -638,6 +809,7 @@ export function DiffWorkspace({
               )}
             </div>
             <textarea
+              ref={resultTextareaRef}
               className="result-textarea scroller"
               value={mergedPreview}
               onChange={(e) => onSetManualOverride(file.path, e.target.value)}
@@ -660,6 +832,8 @@ export function DiffWorkspace({
                   viewMode={effectiveViewMode === 'unified' ? 'unified' : 'split'}
                   isFocused={focusedHunkIdx === seg.hunkIndex}
                   isAiBusy={aiBusyHunkKey === `${file.path}::${seg.id}`}
+                  searchQuery={activeQuery}
+                  searchCaseSensitive={caseSensitive}
                   onChoose={(hunkId, choice) => onChooseHunk(file.path, hunkId, choice)}
                   onResolveWithAi={(segment) => onResolveHunkWithAi(file, segment)}
                 />

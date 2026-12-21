@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Check, Pencil, RotateCcw } from 'lucide-react';
 import { computeInlineWordDiff, resolveHunkLines } from '../engine/diffEngine';
+import { splitHighlightChunks } from '../engine/searchUtils';
 import type {
   ChangeSegment,
   HunkChoice,
@@ -16,27 +17,45 @@ interface HunkBlockProps {
   viewMode: Exclude<ViewMode, 'result'>;
   isFocused: boolean;
   isAiBusy: boolean;
+  searchQuery?: string;
+  searchCaseSensitive?: boolean;
   onChoose: (hunkId: string, choice: HunkChoice) => void;
   onResolveWithAi: (segment: ChangeSegment) => void;
 }
 
-function renderTokens(tokens: WordToken[]) {
+function renderHighlightedText(text: string, query: string, caseSensitive: boolean) {
+  if (!query) return text;
+  const chunks = splitHighlightChunks(text, query, caseSensitive);
+  if (chunks.length === 1 && !chunks[0].isMatch) return text;
+  return chunks.map((chunk, i) =>
+    chunk.isMatch ? (
+      <mark key={i} className="search-mark" data-search-match="true">
+        {chunk.text}
+      </mark>
+    ) : (
+      <span key={i}>{chunk.text}</span>
+    )
+  );
+}
+
+function renderTokens(tokens: WordToken[], query: string, caseSensitive: boolean) {
   return tokens.map((tok, idx) => {
+    const inner = renderHighlightedText(tok.text, query, caseSensitive);
     if (tok.kind === 'removed') {
       return (
         <span key={idx} className="word-del">
-          {tok.text}
+          {inner}
         </span>
       );
     }
     if (tok.kind === 'added') {
       return (
         <span key={idx} className="word-add">
-          {tok.text}
+          {inner}
         </span>
       );
     }
-    return <span key={idx}>{tok.text}</span>;
+    return <span key={idx}>{inner}</span>;
   });
 }
 
@@ -64,6 +83,8 @@ export function HunkBlock({
   viewMode,
   isFocused,
   isAiBusy,
+  searchQuery = '',
+  searchCaseSensitive = false,
   onChoose,
   onResolveWithAi,
 }: HunkBlockProps) {
@@ -250,7 +271,9 @@ export function HunkBlock({
                 <span className="line-num">{row.rightNum ?? ''}</span>
                 <span className="line-sign">{row.rightText !== null ? '+' : ''}</span>
                 <span className="line-code">
-                  {row.rightTokens ? renderTokens(row.rightTokens) : row.rightText ?? ''}
+                  {row.rightTokens
+                    ? renderTokens(row.rightTokens, searchQuery, searchCaseSensitive)
+                    : renderHighlightedText(row.rightText ?? '', searchQuery, searchCaseSensitive)}
                 </span>
               </div>
 
@@ -262,7 +285,9 @@ export function HunkBlock({
                 <span className="line-num">{row.leftNum ?? ''}</span>
                 <span className="line-sign">{row.leftText !== null ? '-' : ''}</span>
                 <span className="line-code">
-                  {row.leftTokens ? renderTokens(row.leftTokens) : row.leftText ?? ''}
+                  {row.leftTokens
+                    ? renderTokens(row.leftTokens, searchQuery, searchCaseSensitive)
+                    : renderHighlightedText(row.leftText ?? '', searchQuery, searchCaseSensitive)}
                 </span>
               </div>
             </div>
@@ -278,7 +303,9 @@ export function HunkBlock({
               <span className="line-num">{segment.incomingStartLine + i}</span>
               <span className="line-num" />
               <span className="line-sign">+</span>
-              <span className="line-code">{line}</span>
+              <span className="line-code">
+                {renderHighlightedText(line, searchQuery, searchCaseSensitive)}
+              </span>
             </div>
           ))}
           {segment.currentLines.map((line, i) => (
@@ -289,7 +316,9 @@ export function HunkBlock({
               <span className="line-num" />
               <span className="line-num">{segment.currentStartLine + i}</span>
               <span className="line-sign">-</span>
-              <span className="line-code">{line}</span>
+              <span className="line-code">
+                {renderHighlightedText(line, searchQuery, searchCaseSensitive)}
+              </span>
             </div>
           ))}
         </div>

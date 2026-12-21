@@ -176,12 +176,12 @@ export function TopBar({
         {(currentFolder || incomingFolder) && (
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-icon btn-ghost"
             onClick={onResetSession}
-            title="Reset sesi saat ini dan mulai perbandingan baru"
+            title="Reset / Sesi Baru"
+            aria-label="Reset sesi baru"
           >
             <RotateCcw size={13} strokeWidth={1.75} />
-            Sesi Baru
           </button>
         )}
 
@@ -205,7 +205,7 @@ export function TopBar({
               title="Jalankan Smart Auto-Resolve (Aturan Lokal atau AI)"
             >
               <GitMerge size={13} strokeWidth={1.75} />
-              Auto-Resolve
+              Auto
             </button>
 
             {canUndoAuto && (
@@ -284,27 +284,27 @@ export function TopBar({
         {!isInstalled && (
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-icon btn-ghost"
             onClick={canPromptInstall ? onPromptInstall : onOpenInstallInfo}
             title="Install sebagai Aplikasi Desktop (PWA / Electron)"
+            aria-label="Install Aplikasi Desktop"
           >
             {canPromptInstall ? (
-              <Download size={13} strokeWidth={1.75} />
+              <Download size={14} strokeWidth={1.75} />
             ) : (
-              <MonitorDown size={13} strokeWidth={1.75} />
+              <MonitorDown size={14} strokeWidth={1.75} />
             )}
-            Install
           </button>
         )}
 
         <button
           type="button"
-          className="btn btn-ghost"
+          className="btn btn-icon btn-ghost"
           onClick={onOpenHelp}
           title="Panduan cara pakai aplikasi (?)"
+          aria-label="Panduan cara pakai"
         >
-          <HelpCircle size={13} strokeWidth={1.75} />
-          Panduan
+          <HelpCircle size={14} strokeWidth={1.75} />
         </button>
 
         <button

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { splitHighlightChunks } from '../engine/searchUtils';
 import {
   applyJsonPathChoice,
   computeCsvTableDiff,
@@ -7,10 +8,27 @@ import {
   type JsonDiffEntry,
 } from '../engine/structuredDiff';
 
+function renderHighlighted(text: string, query: string, caseSensitive: boolean) {
+  if (!query) return text;
+  const chunks = splitHighlightChunks(text, query, caseSensitive);
+  if (chunks.length === 1 && !chunks[0].isMatch) return text;
+  return chunks.map((chunk, i) =>
+    chunk.isMatch ? (
+      <mark key={i} className="search-mark" data-search-match="true">
+        {chunk.text}
+      </mark>
+    ) : (
+      <span key={i}>{chunk.text}</span>
+    )
+  );
+}
+
 interface JsonStructuredDiffProps {
   currentText: string;
   incomingText: string;
   mergedText: string;
+  searchQuery?: string;
+  searchCaseSensitive?: boolean;
   onUpdateMergedText: (nextText: string) => void;
 }
 
@@ -18,6 +36,8 @@ export function JsonStructuredDiffView({
   currentText,
   incomingText,
   mergedText,
+  searchQuery = '',
+  searchCaseSensitive = false,
   onUpdateMergedText,
 }: JsonStructuredDiffProps) {
   const [showUnchanged, setShowUnchanged] = useState(false);
@@ -96,12 +116,30 @@ export function JsonStructuredDiffView({
                         : '='}
                     </span>
                   </td>
-                  <td className="mono-cell path-cell">{entry.path}</td>
-                  <td className={`mono-cell ${entry.status === 'added' || entry.status === 'modified' ? 'cell-add' : ''}`}>
-                    {formatJsonValue(entry.incomingValue)}
+                  <td className="mono-cell path-cell">
+                    {renderHighlighted(entry.path, searchQuery, searchCaseSensitive)}
                   </td>
-                  <td className={`mono-cell ${entry.status === 'removed' || entry.status === 'modified' ? 'cell-del' : ''}`}>
-                    {formatJsonValue(entry.currentValue)}
+                  <td
+                    className={`mono-cell ${
+                      entry.status === 'added' || entry.status === 'modified' ? 'cell-add' : ''
+                    }`}
+                  >
+                    {renderHighlighted(
+                      formatJsonValue(entry.incomingValue),
+                      searchQuery,
+                      searchCaseSensitive
+                    )}
+                  </td>
+                  <td
+                    className={`mono-cell ${
+                      entry.status === 'removed' || entry.status === 'modified' ? 'cell-del' : ''
+                    }`}
+                  >
+                    {renderHighlighted(
+                      formatJsonValue(entry.currentValue),
+                      searchQuery,
+                      searchCaseSensitive
+                    )}
                   </td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                     {entry.status !== 'unchanged' && (
@@ -139,12 +177,16 @@ interface CsvStructuredDiffProps {
   currentText: string;
   incomingText: string;
   delimiter: ',' | '\t';
+  searchQuery?: string;
+  searchCaseSensitive?: boolean;
 }
 
 export function CsvStructuredDiffView({
   currentText,
   incomingText,
   delimiter,
+  searchQuery = '',
+  searchCaseSensitive = false,
 }: CsvStructuredDiffProps) {
   const [keyColumn, setKeyColumn] = useState<string>('');
   const [onlyChanged, setOnlyChanged] = useState<boolean>(false);
@@ -233,29 +275,41 @@ export function CsvStructuredDiffView({
                   if (row.status === 'added') {
                     return (
                       <td key={cell.header} className="mono-cell cell-add">
-                        {cell.incoming}
+                        {renderHighlighted(cell.incoming ?? '', searchQuery, searchCaseSensitive)}
                       </td>
                     );
                   }
                   if (row.status === 'removed') {
                     return (
                       <td key={cell.header} className="mono-cell cell-del">
-                        {cell.current}
+                        {renderHighlighted(cell.current ?? '', searchQuery, searchCaseSensitive)}
                       </td>
                     );
                   }
                   if (cell.changed) {
                     return (
                       <td key={cell.header} className="mono-cell cell-changed">
-                        <span className="csv-inc">{cell.incoming || '∅'}</span>
+                        <span className="csv-inc">
+                          {renderHighlighted(
+                            cell.incoming || '∅',
+                            searchQuery,
+                            searchCaseSensitive
+                          )}
+                        </span>
                         <span className="csv-arrow">←</span>
-                        <span className="csv-cur">{cell.current || '∅'}</span>
+                        <span className="csv-cur">
+                          {renderHighlighted(
+                            cell.current || '∅',
+                            searchQuery,
+                            searchCaseSensitive
+                          )}
+                        </span>
                       </td>
                     );
                   }
                   return (
                     <td key={cell.header} className="mono-cell">
-                      {cell.current}
+                      {renderHighlighted(cell.current ?? '', searchQuery, searchCaseSensitive)}
                     </td>
                   );
                 })}

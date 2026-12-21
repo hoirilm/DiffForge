@@ -168,6 +168,12 @@ export function HelpGuideDialog({ open, onClose }: HelpGuideDialogProps) {
           <h2>5. Pintasan Keyboard</h2>
           <div className="shortcut-list">
             <div className="shortcut-row">
+              <span>Cari teks spesifik di dalam input / diff</span>
+              <span>
+                <kbd>Cmd/Ctrl</kbd> + <kbd>F</kbd>
+              </span>
+            </div>
+            <div className="shortcut-row">
               <span>Lompat ke blok perubahan berikutnya / sebelumnya</span>
               <span>
                 <kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>↑</kbd>
